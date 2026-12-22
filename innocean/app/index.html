@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>INNOCEAN</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="INNOCEAN">
+<link rel="apple-touch-icon" sizes="180x180" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f6f6f4;color:#161616;font:16px/1.55 -apple-system,"Noto Sans KR","Malgun Gothic",sans-serif}
+main{max-width:640px;margin:0 auto;padding:12px 14px 70px}
+header{display:flex;align-items:center;gap:10px}
+header img{width:52px;height:52px;border-radius:12px}
+h1{font-size:20px;margin:0;flex:1}
+nav{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;background:#f6f6f4;padding:10px 0;z-index:1}
+nav button{flex:none;border:1px solid #ccc;background:#fff;border-radius:22px;padding:9px 15px}
+nav button[aria-pressed=true]{background:#161616;color:#fff;border-color:#161616}
+button,input,textarea{font:inherit;color:inherit}
+form,.card{background:#fff;border:1px solid #e0e0dc;border-radius:12px;padding:14px;margin:0 0 12px}
+form{display:grid;gap:9px}
+input:not([type=checkbox]),textarea{width:100%;border:1px solid #bbb;border-radius:8px;padding:10px;background:#fff}
+input[type=checkbox]{width:22px;height:22px;vertical-align:-5px}
+.main{background:#161616;color:#fff;border:0;border-radius:9px;padding:12px}
+button:disabled{opacity:.5}
+.sub{color:#666;font-size:14px}
+.link{background:none;border:0;color:#555;text-decoration:underline;padding:8px 4px;font-size:14px}
+.card .link{float:right}
+.text{white-space:pre-wrap;overflow-wrap:anywhere}
+.done{text-decoration:line-through;color:#777}
+.card img{width:100%;border-radius:8px;display:block;margin-top:8px}
+#status{min-height:24px}.err{color:#b00020}
+</style>
+</head>
+<body><main>
+<header><img src="../icon-192.png" alt="이노션 로고"><h1>INNOCEAN</h1><button class="link" id="logout" hidden>나가기</button></header>
+<form id="login" hidden>
+<label>별명<input id="nick" maxlength="20" autocomplete="off" required></label>
+<label>동아리 비밀번호<input id="pw" type="password" autocomplete="current-password" required></label>
+<p class="sub">별명은 글과 함께 모두에게 보입니다. 실명, 연락처, 얼굴 사진은 올리지 마세요.</p>
+<button class="main">들어가기</button>
+</form>
+<div id="app" hidden><nav id="nav"></nav><form id="write"></form></div>
+<p id="status" class="sub" role="status"></p>
+<div id="list"></div>
+</main>
+<script src="config.js"></script>
+<script>
+const TABS = {
+  cal: ['일정', [['title', '일정 제목'], ['date', '날짜', 'date'], ['note', '메모', 'opt']]],
+  msg: ['메시지', [['text', '메시지', 'area']]],
+  rec: ['레시피', [['title', '레시피 이름'], ['ing', '재료', 'area'], ['steps', '만드는 법', 'area']]],
+  ord: ['발주', [['item', '품목'], ['qty', '수량']]],
+  pho: ['사진', [['photo', '사진', 'file'], ['cap', '설명', 'opt']]],
+  vid: ['영상', [['title', '영상 제목'], ['url', '유튜브 링크 (https://)', 'url']]],
+};
+const $ = id => document.getElementById(id);
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const store = {
+  get: k => { try { return localStorage.getItem('innocean_' + k) || ''; } catch { return ''; } },
+  set: (k, v) => { try { v ? localStorage.setItem('innocean_' + k, v) : localStorage.removeItem('innocean_' + k); } catch {} },
+};
+let device = store.get('device');
+if (!device) { device = crypto.randomUUID(); store.set('device', device); }
+let pw = store.get('pw'), nick = store.get('nick'), tab = 'cal', turn = 0;
+const photos = new Map();
+
+function say(text, bad) { $('status').textContent = text; $('status').className = bad ? 'err' : 'sub'; }
+
+async function call(action, extra) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000);
+  let out;
+  try {
+    // Content-Type 을 지정하지 않아야 구글 서버가 다른 주소에서 온 요청을 받습니다.
+    const r = await fetch(API, { method: 'POST', signal: ctl.signal, body: JSON.stringify({ action, pw, device, tab, ...extra }) });
+    out = await r.json();
+  } catch { throw new Error('연결하지 못했습니다. 인터넷을 확인하고 다시 시도해 주세요.'); }
+  finally { clearTimeout(timer); }
+  if (out.error) throw new Error(out.error);
+  return out;
+}
+
+function drawNav() {
+  $('nav').replaceChildren(...Object.entries(TABS).map(([k, [name]]) => {
+    const b = el('button', { type: 'button', textContent: name, onclick: () => { tab = k; drawNav(); drawForm(); $('list').replaceChildren(); load(); } });
+    b.setAttribute('aria-pressed', k === tab);
+    return b;
+  }));
+}
+
+function drawForm() {
+  $('write').replaceChildren(...TABS[tab][1].map(([name, label, kind]) => {
+    const input = kind === 'area' ? el('textarea', { rows: 3 }) : el('input', { type: { date: 'date', file: 'file', url: 'url' }[kind] || 'text' });
+    if (kind === 'file') input.accept = 'image/*';
+    else input.maxLength = 3000;
+    input.name = name;
+    input.required = kind !== 'opt';
+    return el('label', {}, label + (kind === 'opt' ? ' (선택)' : ''), input);
+  }), el('button', { className: 'main', textContent: '올리기' }));
+}
+
+function card(d) {
+  const c = el('div', { className: 'card' });
+  if (d.mine) c.append(el('button', { type: 'button', className: 'link', textContent: '삭제', onclick: e => {
+    if (confirm('삭제할까요?')) act(e.target, () => call('delete', { id: d.id }));
+  } }));
+  const text = t => el('div', { className: 'text', textContent: t });
+  const sub = t => el('div', { className: 'sub', textContent: t });
+  const title = t => el('b', { className: 'text', textContent: t });
+  if (tab === 'cal') c.append(title(d.title), sub(d.date), text(d.note));
+  if (tab === 'msg') c.append(text(d.text));
+  if (tab === 'rec') c.append(title(d.title), sub('재료'), text(d.ing), sub('만드는 법'), text(d.steps));
+  if (tab === 'ord') {
+    const box = el('input', { type: 'checkbox', checked: d.done, onchange: () => act(box, () => call('check', { id: d.id, done: box.checked })) });
+    c.append(el('label', { className: d.done ? 'done' : '' }, box, ` ${d.item} × ${d.qty}`));
+  }
+  if (tab === 'pho') {
+    const img = el('img', { alt: d.cap || '올린 사진', hidden: true });
+    c.append(text(d.cap), img);
+    img.dataset.id = d.id;
+  }
+  if (tab === 'vid') {
+    c.append(title(d.title));
+    if (/^https:\/\//.test(d.url)) c.append(el('div', {}, el('a', { href: d.url, target: '_blank', rel: 'noopener', textContent: '영상 보기' })));
+  }
+  c.append(sub(`${d.name} · ${new Date(d.ts).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}`));
+  return c;
+}
+
+async function load(quiet) {
+  const mine = ++turn;
+  if (!quiet) say('불러오는 중…');
+  try {
+    const { items } = await call('list');
+    if (mine !== turn) return;
+    items.sort(tab === 'cal' ? (a, b) => a.date.localeCompare(b.date) : (a, b) => b.ts - a.ts);
+    $('list').replaceChildren(...items.map(card));
+    say(items.length ? '' : '아직 올라온 글이 없습니다.');
+    for (const img of $('list').querySelectorAll('img')) {
+      const id = img.dataset.id;
+      if (!photos.has(id)) photos.set(id, 'data:image/jpeg;base64,' + (await call('photo', { tab: 'pho', id })).photo);
+      if (mine !== turn) return;
+      img.src = photos.get(id);
+      img.hidden = false;
+    }
+  } catch (e) { if (mine === turn) say(e.message, true); }
+}
+
+async function act(button, work) {
+  button.disabled = true;
+  say('저장 중…');
+  try { await work(); await load(true); return true; }
+  catch (e) { await load(true); say(e.message, true); return false; }
+  finally { button.disabled = false; }
+}
+
+// 사진을 줄여서 보냅니다. 이 과정에서 촬영 위치 정보도 지워집니다.
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = el('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8).split(',')[1];
+  } catch { throw new Error('이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.'); }
+  finally { URL.revokeObjectURL(url); }
+}
+
+$('write').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target, data = Object.fromEntries(new FormData(form)), at = tab;
+  const ok = await act(form.querySelector('.main'), async () => {
+    if (at === 'pho') data.photo = await shrink(data.photo);
+    await call('add', { tab: at, name: nick, data });
+  });
+  if (ok && tab === at) form.reset();
+});
+
+$('login').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = e.target.querySelector('.main');
+  pw = $('pw').value.trim(); nick = $('nick').value.trim();
+  b.disabled = true; say('확인하는 중…');
+  try { await call('login'); store.set('pw', pw); store.set('nick', nick); $('pw').value = ''; show(true); }
+  catch (err) { say(err.message, true); }
+  b.disabled = false;
+});
+
+$('logout').addEventListener('click', () => { turn++; pw = ''; store.set('pw', ''); photos.clear(); $('list').replaceChildren(); say(''); show(false); });
+
+function show(inside) {
+  $('app').hidden = !inside; $('logout').hidden = !inside; $('login').hidden = inside;
+  if (inside) { drawNav(); drawForm(); load(); } else $('nick').value = nick;
+}
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) load(true); });
+setInterval(() => { if (!document.hidden && !$('app').hidden && tab !== 'pho') load(true); }, 60000);
+
+if (!API) say('앱을 준비하고 있습니다. 잠시 뒤 다시 열어 주세요.');
+else show(Boolean(pw && nick));
+</script>
+</body></html>
