@@ -19,13 +19,13 @@ main{max-width:640px;margin:0 auto;padding:12px 14px 70px}
 header{display:flex;align-items:center;gap:10px}
 header img{width:52px;height:52px;border-radius:12px}
 h1{font-size:20px;margin:0;flex:1}
-nav{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;background:#f6f6f4;padding:10px 0;z-index:1}
-nav button{flex:none;border:1px solid #ccc;background:#fff;border-radius:22px;padding:9px 15px}
+nav{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:#f6f6f4;padding:10px 0;z-index:1}
+nav button{flex:none;border:1px solid #ccc;background:#fff;border-radius:22px;padding:8px 13px}
 nav button[aria-pressed=true]{background:#161616;color:#fff;border-color:#161616}
-button,input,textarea{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 form,.card{background:#fff;border:1px solid #e0e0dc;border-radius:12px;padding:14px;margin:0 0 12px}
 form{display:grid;gap:9px}
-input:not([type=checkbox]),textarea{width:100%;border:1px solid #bbb;border-radius:8px;padding:10px;background:#fff}
+input:not([type=checkbox]),textarea,select{width:100%;border:1px solid #bbb;border-radius:8px;padding:10px;background:#fff}
 input[type=checkbox]{width:22px;height:22px;vertical-align:-5px}
 .main{background:#161616;color:#fff;border:0;border-radius:9px;padding:12px}
 button:disabled{opacity:.5}
@@ -35,6 +35,36 @@ button:disabled{opacity:.5}
 .text{white-space:pre-wrap;overflow-wrap:anywhere}
 .done{text-decoration:line-through;color:#777}
 .card img{width:100%;border-radius:8px;display:block;margin-top:8px}
+.low{background:#b00020;color:#fff;border-radius:6px;padding:2px 8px;margin-left:8px;font-size:14px}
+.calhead{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.calhead h2{flex:1;text-align:center;margin:0}
+.calhead button{border:1px solid #ccc;background:#fff;border-radius:9px;min-width:44px;min-height:44px}
+h2{font-size:19px;margin:6px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:#d9d9d4;border:1px solid #d9d9d4;margin:0 -8px}
+.week{background:#f6f6f4;text-align:center;font-size:13px;padding:4px 0}
+.week:nth-child(7n+1),.day:nth-child(7n+1) .num{color:#b00020}
+.week:nth-child(7n),.day:nth-child(7n) .num{color:#1f5fbf}
+.day{border:0;border-radius:0;background:#fff;min-height:82px;padding:3px 2px;display:flex;flex-direction:column;gap:2px;text-align:left}
+.day.out{background:#f1f1ee}.day.out>*{opacity:.45}
+.num{font-size:13px;padding:0 4px;align-self:flex-start}
+.today .num{background:#161616;color:#fff!important;border-radius:9px}
+.day[aria-pressed=true]{outline:3px solid #161616;outline-offset:-3px}
+.chip{color:#fff;font-size:11px;line-height:1.45;border-radius:3px;padding:0 3px;width:100%;overflow:hidden;white-space:nowrap}
+.more{font-size:11px;padding:0 3px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin:10px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+#addcal,#opener{width:100%;margin-bottom:12px}
+.dday{font-weight:700;font-size:14px;margin-left:8px}
+.move{display:flex;align-items:center;gap:8px;margin:10px 0}
+.move b{flex:1;text-align:center;font-size:26px}
+.move button{flex:none;width:64px;height:52px;font-size:28px;line-height:1;border:1px solid #161616;background:#fff;border-radius:10px;touch-action:manipulation}
+.step{display:flex;align-items:center;gap:10px;font-size:14px;color:#666}
+.step input:not([type=checkbox]){width:84px;padding:7px}
+.save{border:1px solid #161616;background:#fff;border-radius:8px;padding:8px 14px;margin:6px 0}
+#subnav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid #ccc;margin-bottom:12px}
+#subnav button{flex:none;border:0;background:none;padding:10px 10px;border-bottom:3px solid transparent}
+#subnav button[aria-pressed=true]{border-color:#161616;font-weight:700}
+.stage{border:1px solid #161616;border-radius:6px;padding:1px 7px;margin-left:8px;font-size:13px}
 #status{min-height:24px}.err{color:#b00020}
 </style>
 </head>
@@ -46,20 +76,31 @@ button:disabled{opacity:.5}
 <p class="sub">별명은 글과 함께 모두에게 보입니다. 실명, 연락처, 얼굴 사진은 올리지 마세요.</p>
 <button class="main">들어가기</button>
 </form>
-<div id="app" hidden><nav id="nav"></nav><form id="write"></form></div>
+<div id="app" hidden><nav id="nav"></nav><div id="subnav" hidden></div><section id="cal" hidden></section><button type="button" class="main" id="opener">새로 추가</button><form id="write"></form></div>
 <p id="status" class="sub" role="status"></p>
 <div id="list"></div>
 </main>
 <script src="config.js"></script>
 <script>
+const KINDS = { '실습': '#1b7a43', '대회': '#7e3ab5', '발주 마감': '#b00020', '내부 판매 행사': '#1f5fbf', '외부 판매 행사': '#c2410c', '기타': '#555555' };
+const STAGES = ['아이디어', '시제품', '시식·평가', '개선', '완성'];
+const MONEY = [['cost', '원가 (1개 기준, 원)', 'number opt'], ['price', '판매가 (원)', 'number opt']];
+// [이름, [[저장 이름, 화면 이름, 입력 종류, 고를 항목], ...]]
 const TABS = {
-  cal: ['일정', [['title', '일정 제목'], ['date', '날짜', 'date'], ['note', '메모', 'opt']]],
+  cal: ['일정', [['title', '일정 제목'], ['kind', '종류', 'select', Object.keys(KINDS)], ['date', '날짜', 'date'], ['end', '끝나는 날 (여러 날일 때)', 'date opt'], ['time', '시간', 'time opt'], ['place', '장소', 'text opt'], ['note', '메모, 준비물', 'area opt']]],
   msg: ['메시지', [['text', '메시지', 'area']]],
   rec: ['레시피', [['title', '레시피 이름'], ['ing', '재료', 'area'], ['steps', '만드는 법', 'area']]],
+  kit: ['밀키트 제작', [['title', '제품 이름'], ['stage', '진행 단계', 'select', STAGES], ['ing', '구성품과 분량', 'area'], ['steps', '조리 순서', 'area opt'], ['pack', '포장, 보관 방법', 'area opt'], ...MONEY, ['note', '시식 의견, 개선할 점', 'area opt']]],
+  bev: ['음료', [['title', '음료 이름'], ['type', '종류', 'select', ['커피', '에이드', '무알코올 칵테일', '차', '기타']], ['stage', '진행 단계', 'select', STAGES], ['ing', '재료와 분량', 'area'], ['steps', '만드는 법', 'area opt'], ['glass', '잔, 가니시', 'text opt'], ...MONEY, ['note', '시음 의견, 개선할 점', 'area opt']]],
+  pkg: ['포장용기', [['title', '용기 이름'], ['size', '규격, 용량', 'text opt'], ['material', '재질', 'text opt'], ['cost', '단가 (1개, 원)', 'number opt'], ['shop', '구매처', 'text opt'], ['url', '구매 링크 (https://)', 'url opt'], ['menu', '어울리는 메뉴', 'text opt'], ['note', '장단점 메모', 'area opt']]],
   ord: ['발주', [['item', '품목'], ['qty', '수량']]],
-  pho: ['사진', [['photo', '사진', 'file'], ['cap', '설명', 'opt']]],
+  inv: ['재고', [['item', '품목'], ['qty', '현재 수량', 'number'], ['unit', '단위 (예: 병, kg)'], ['min', '최소 수량: 이 수량 이하면 부족으로 표시', 'number opt']]],
+  pho: ['사진', [['photo', '사진', 'file'], ['cap', '설명', 'text opt']]],
   vid: ['영상', [['title', '영상 제목'], ['url', '유튜브 링크 (https://)', 'url']]],
 };
+const MENU = ['rec', 'kit', 'bev', 'pkg'];
+const NAV = ['cal', 'msg', MENU, 'ord', 'inv', 'pho', 'vid'];
+const EDITABLE = ['cal', ...MENU];
 const $ = id => document.getElementById(id);
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const store = {
@@ -68,7 +109,7 @@ const store = {
 };
 let device = store.get('device');
 if (!device) { device = crypto.randomUUID(); store.set('device', device); }
-let pw = store.get('pw'), nick = store.get('nick'), tab = 'cal', turn = 0;
+let pw = store.get('pw'), nick = store.get('nick'), tab = 'cal', turn = 0, editing = '';
 const photos = new Map();
 
 function say(text, bad) { $('status').textContent = text; $('status').className = bad ? 'err' : 'sub'; }
@@ -86,23 +127,138 @@ async function call(action, extra) {
   return out;
 }
 
+function openTab(k) { tab = k; drawNav(); drawForm(); $('list').replaceChildren(); load(); }
+
 function drawNav() {
-  $('nav').replaceChildren(...Object.entries(TABS).map(([k, [name]]) => {
-    const b = el('button', { type: 'button', textContent: name, onclick: () => { tab = k; drawNav(); drawForm(); $('list').replaceChildren(); load(); } });
-    b.setAttribute('aria-pressed', k === tab);
-    return b;
-  }));
+  const button = (label, on, to) => { const b = el('button', { type: 'button', textContent: label, onclick: () => openTab(to) }); b.setAttribute('aria-pressed', on); return b; };
+  $('nav').replaceChildren(...NAV.map(k => k === MENU ? button('메뉴개발', MENU.includes(tab), MENU[0]) : button(TABS[k][0], k === tab, k)));
+  $('subnav').hidden = !MENU.includes(tab);
+  $('subnav').replaceChildren(...MENU.map(k => button(TABS[k][0], k === tab, k)));
 }
 
 function drawForm() {
-  $('write').replaceChildren(...TABS[tab][1].map(([name, label, kind]) => {
-    const input = kind === 'area' ? el('textarea', { rows: 3 }) : el('input', { type: { date: 'date', file: 'file', url: 'url' }[kind] || 'text' });
+  editing = '';
+  $('write').replaceChildren(...TABS[tab][1].map(([name, label, kinds = '', options]) => {
+    const opt = kinds.endsWith('opt'), kind = kinds.split(' ')[0];
+    const input = kind === 'area' ? el('textarea', { rows: 3 })
+      : kind === 'select' ? el('select', {}, ...options.map(k => el('option', { textContent: k }))) : el('input', { type: { date: 'date', file: 'file', url: 'url', number: 'number', time: 'time' }[kind] || 'text' });
     if (kind === 'file') input.accept = 'image/*';
-    else input.maxLength = 3000;
+    else if (kind === 'number') Object.assign(input, { min: 0, step: 'any', inputMode: 'decimal' });
+    else if (kind !== 'select') input.maxLength = 3000;
     input.name = name;
-    input.required = kind !== 'opt';
-    return el('label', {}, label + (kind === 'opt' ? ' (선택)' : ''), input);
+    input.required = !opt;
+    return el('label', {}, label + (opt ? ' (선택)' : ''), input);
   }), el('button', { className: 'main', textContent: '올리기' }));
+  $('cal').hidden = tab !== 'cal';
+  $('write').hidden = tab !== 'msg';
+  $('opener').hidden = tab === 'msg' || tab === 'cal';
+}
+
+// ---- 달력 ----
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const lastDay = d => d.end || d.date;
+const color = d => KINDS[d.kind] || KINDS['기타'];
+let events = [], month = new Date(new Date().getFullYear(), new Date().getMonth(), 1), picked = '';
+
+function dday(d) {
+  const today = ymd(new Date());
+  if (d.date <= today && lastDay(d) >= today) return d.date === lastDay(d) ? '오늘' : '진행 중';
+  const n = Math.round((toDate(d.date) - toDate(today)) / 864e5);
+  return n > 0 ? `D-${n}` : '지남';
+}
+
+function drawCal() {
+  const y = month.getFullYear(), m = month.getMonth(), today = ymd(new Date());
+  const go = (label, text, to) => { const b = el('button', { type: 'button', textContent: text, onclick: () => { month = to(); picked = ''; drawCal(); } }); b.setAttribute('aria-label', label); return b; };
+  const now = new Date();
+  const head = el('div', { className: 'calhead' }, go('이전 달', '‹', () => new Date(y, m - 1, 1)), el('h2', { textContent: `${y}년 ${m + 1}월` }),
+    go('다음 달', '›', () => new Date(y, m + 1, 1)), go('이번 달로 이동', '오늘', () => new Date(now.getFullYear(), now.getMonth(), 1)));
+  const grid = el('div', { className: 'grid' }, ...[...'일월화수목금토'].map(w => el('div', { className: 'week', textContent: w })));
+  const cells = Math.ceil((month.getDay() + new Date(y, m + 1, 0).getDate()) / 7) * 7;
+  for (let i = 0; i < cells; i++) {
+    const date = new Date(y, m, 1 - month.getDay() + i), key = ymd(date);
+    const on = events.filter(e => e.date <= key && lastDay(e) >= key);
+    const b = el('button', { type: 'button', onclick: () => { picked = picked === key ? '' : key; drawCal(); } },
+      el('span', { className: 'num', textContent: date.getDate() }),
+      ...on.slice(0, 3).map(e => { const s = el('span', { className: 'chip', textContent: e.title }); s.style.background = color(e); return s; }),
+      ...(on.length > 3 ? [el('span', { className: 'more', textContent: `+${on.length - 3}` })] : []));
+    b.className = 'day' + (date.getMonth() !== m ? ' out' : '') + (key === today ? ' today' : '');
+    b.dataset.day = key;
+    b.setAttribute('aria-pressed', key === picked);
+    b.setAttribute('aria-label', `${date.getMonth() + 1}월 ${date.getDate()}일, 일정 ${on.length}개`);
+    grid.append(b);
+  }
+  const legend = el('div', { className: 'legend' }, ...Object.entries(KINDS).map(([k, c]) => { const dot = el('i', {}); dot.style.background = c; return el('span', {}, dot, k); }));
+  const add = el('button', { type: 'button', className: 'main', id: 'addcal', textContent: picked ? `${toDate(picked).getMonth() + 1}월 ${toDate(picked).getDate()}일에 일정 추가` : '일정 추가', onclick: () => {
+    drawForm();
+    const f = $('write');
+    f.hidden = false;
+    if (picked) f.elements.date.value = picked;
+    f.elements.title.focus();
+  } });
+  $('cal').replaceChildren(head, grid, legend, add);
+  const show = picked ? events.filter(e => e.date <= picked && lastDay(e) >= picked) : events.filter(e => lastDay(e) >= today).slice(0, 10);
+  $('list').replaceChildren(el('h2', { textContent: picked ? `${toDate(picked).getMonth() + 1}월 ${toDate(picked).getDate()}일 일정` : '다가오는 일정' }),
+    ...(show.length ? show.map(card) : [el('p', { className: 'sub', textContent: picked ? '이날은 일정이 없습니다.' : '다가오는 일정이 없습니다.' })]));
+}
+
+const when = t => new Date(t).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
+const isLow = d => Number(d.qty) <= 0 || (Number(d.min) > 0 && Number(d.qty) <= Number(d.min));
+
+// ---- 재고 ----
+// 빠르게 여러 번 눌러도 화면은 바로 바뀌고, 잠시 뒤 합친 수량을 한 번만 보냅니다.
+const pending = new Map();
+
+async function sendStock(id) {
+  const p = pending.get(id);
+  if (!p || p.sending) return;
+  clearTimeout(p.timer);
+  const delta = p.delta;
+  p.delta = 0; p.sending = true;
+  let error = '';
+  if (delta) {
+    say('저장 중…');
+    try { await call('adjust', { tab: 'inv', id, amount: Math.abs(delta), out: delta < 0, name: nick }); }
+    catch (e) { error = e.message; }
+  }
+  p.sending = false;
+  if (!error && p.delta) return sendStock(id);
+  pending.delete(id);
+  if (tab === 'inv' && !pending.size) await load(true);
+  if (error) say(error, true); else if (tab !== 'inv') say('');
+}
+
+function stock(d) {
+  const sub = t => el('div', { className: 'sub', textContent: t });
+  const badge = el('span', { className: 'low', textContent: '부족' }), num = el('b', {});
+  const draw = () => { num.textContent = `${d.qty} ${d.unit}`; badge.hidden = !isLow(d); };
+  const step = el('input', { type: 'number', min: 0, step: 'any', value: 1, inputMode: 'decimal' });
+  const move = (text, sign, label) => {
+    const b = el('button', { type: 'button', textContent: text, onclick: () => {
+      const amount = Math.round(Number(step.value) * 100) / 100, next = Math.round((Number(d.qty) + sign * amount) * 100) / 100;
+      if (!(amount > 0)) return say('0보다 큰 수량을 입력해 주세요.', true);
+      if (next < 0) return say('남은 수량보다 많이 쓸 수 없습니다.', true);
+      d.qty = next; draw();
+      const p = pending.get(d.id) || { delta: 0 };
+      p.delta = Math.round((p.delta + sign * amount) * 100) / 100;
+      clearTimeout(p.timer);
+      p.timer = setTimeout(sendStock, 900, d.id);
+      pending.set(d.id, p);
+    } });
+    b.setAttribute('aria-label', `${d.item} ${label}`);
+    return b;
+  };
+  const memo = el('textarea', { rows: 2, maxLength: 500, value: d.memo, placeholder: '예: 라임 5개 더 사 주세요' });
+  const save = el('button', { type: 'button', className: 'save', textContent: '비고 저장', hidden: true, onclick: () => act(save, () => call('memo', { id: d.id, memo: memo.value, before: d.memo, name: nick })) });
+  memo.oninput = () => { save.hidden = memo.value === d.memo; };
+  draw();
+  return [el('b', { className: 'text', textContent: d.item }), badge,
+    el('div', { className: 'move' }, move('−', -1, '빼기'), num, move('+', 1, '더하기')),
+    el('label', { className: 'step' }, '한 번에 바꿀 수량', step),
+    ...(Number(d.min) > 0 ? [sub(`최소 ${d.min} ${d.unit}`)] : []),
+    el('label', { className: 'sub' }, '비고, 요청사항', memo), save,
+    sub(`마지막 수정: ${d.by} · ${when(Number(d.at))}`)];
 }
 
 function card(d) {
@@ -110,16 +266,40 @@ function card(d) {
   if (d.mine) c.append(el('button', { type: 'button', className: 'link', textContent: '삭제', onclick: e => {
     if (confirm('삭제할까요?')) act(e.target, () => call('delete', { id: d.id }));
   } }));
+  if (d.mine && EDITABLE.includes(tab)) c.append(el('button', { type: 'button', className: 'link', textContent: '수정', onclick: () => {
+    drawForm();
+    editing = d.id;
+    const f = $('write');
+    for (const [name] of TABS[tab][1]) f.elements[name].value = d[name];
+    f.querySelector('.main').textContent = '수정 저장';
+    f.hidden = false;
+    f.scrollIntoView({ block: 'center' });
+  } }));
   const text = t => el('div', { className: 'text', textContent: t });
   const sub = t => el('div', { className: 'sub', textContent: t });
   const title = t => el('b', { className: 'text', textContent: t });
-  if (tab === 'cal') c.append(title(d.title), sub(d.date), text(d.note));
+  if (tab === 'cal') {
+    c.style.borderLeft = `6px solid ${color(d)}`;
+    const say = s => toDate(s).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+    c.append(title(d.title), el('span', { className: 'dday', textContent: dday(d) }),
+      sub([d.kind, say(d.date) + (lastDay(d) > d.date ? ` ~ ${say(d.end)}` : ''), d.time, d.place].filter(Boolean).join(' · ')), text(d.note));
+  }
   if (tab === 'msg') c.append(text(d.text));
-  if (tab === 'rec') c.append(title(d.title), sub('재료'), text(d.ing), sub('만드는 법'), text(d.steps));
+  if (MENU.includes(tab)) {
+    c.append(title(d.title));
+    if (d.stage) c.append(el('span', { className: 'stage', textContent: d.stage }));
+    for (const [name, label, kinds = ''] of TABS[tab][1]) {
+      if (name === 'title' || name === 'stage' || !d[name]) continue;
+      if (name === 'url') { if (/^https:\/\//.test(d.url)) c.append(el('div', {}, el('a', { href: d.url, target: '_blank', rel: 'noopener', textContent: '구매 링크 열기' }))); continue; }
+      c.append(sub(label), text(kinds.startsWith('number') ? `${Number(d[name]).toLocaleString('ko-KR')}원` : d[name]));
+    }
+    if (Number(d.cost) > 0 && Number(d.price) > 0) c.append(el('b', { textContent: `원가율 ${Math.round(d.cost / d.price * 100)}%` }));
+  }
   if (tab === 'ord') {
     const box = el('input', { type: 'checkbox', checked: d.done, onchange: () => act(box, () => call('check', { id: d.id, done: box.checked })) });
     c.append(el('label', { className: d.done ? 'done' : '' }, box, ` ${d.item} × ${d.qty}`));
   }
+  if (tab === 'inv') { c.append(...stock(d)); return c; }
   if (tab === 'pho') {
     const img = el('img', { alt: d.cap || '올린 사진', hidden: true });
     c.append(text(d.cap), img);
@@ -129,7 +309,7 @@ function card(d) {
     c.append(title(d.title));
     if (/^https:\/\//.test(d.url)) c.append(el('div', {}, el('a', { href: d.url, target: '_blank', rel: 'noopener', textContent: '영상 보기' })));
   }
-  c.append(sub(`${d.name} · ${new Date(d.ts).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}`));
+  c.append(sub(`${d.name} · ${when(d.ts)}`));
   return c;
 }
 
@@ -138,8 +318,12 @@ async function load(quiet) {
   if (!quiet) say('불러오는 중…');
   try {
     const { items } = await call('list');
-    if (mine !== turn) return;
-    items.sort(tab === 'cal' ? (a, b) => a.date.localeCompare(b.date) : (a, b) => b.ts - a.ts);
+    if (mine !== turn || (quiet && tab === 'inv' && pending.size)) return;
+    items.sort({
+      cal: (a, b) => (a.date + a.time).localeCompare(b.date + b.time),
+      inv: (a, b) => isLow(b) - isLow(a) || a.item.localeCompare(b.item, 'ko'),
+    }[tab] || ((a, b) => b.ts - a.ts));
+    if (tab === 'cal') { events = items; drawCal(); say(''); return; }
     $('list').replaceChildren(...items.map(card));
     say(items.length ? '' : '아직 올라온 글이 없습니다.');
     for (const img of $('list').querySelectorAll('img')) {
@@ -180,10 +364,12 @@ $('write').addEventListener('submit', async e => {
   const form = e.target, data = Object.fromEntries(new FormData(form)), at = tab;
   const ok = await act(form.querySelector('.main'), async () => {
     if (at === 'pho') data.photo = await shrink(data.photo);
-    await call('add', { tab: at, name: nick, data });
+    await call(editing ? 'edit' : 'add', { tab: at, name: nick, data, id: editing });
   });
-  if (ok && tab === at) form.reset();
+  if (ok && tab === at) drawForm();
 });
+
+$('opener').addEventListener('click', () => { drawForm(); $('opener').hidden = true; $('write').hidden = false; });
 
 $('login').addEventListener('submit', async e => {
   e.preventDefault();
@@ -195,15 +381,19 @@ $('login').addEventListener('submit', async e => {
   b.disabled = false;
 });
 
-$('logout').addEventListener('click', () => { turn++; pw = ''; store.set('pw', ''); photos.clear(); $('list').replaceChildren(); say(''); show(false); });
+$('logout').addEventListener('click', () => { turn++; pw = ''; store.set('pw', ''); photos.clear(); events = []; $('cal').replaceChildren(); $('list').replaceChildren(); say(''); show(false); });
 
 function show(inside) {
   $('app').hidden = !inside; $('logout').hidden = !inside; $('login').hidden = inside;
   if (inside) { drawNav(); drawForm(); load(); } else $('nick').value = nick;
 }
 
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) load(true); });
-setInterval(() => { if (!document.hidden && !$('app').hidden && tab !== 'pho') load(true); }, 60000);
+const typing = () => $('list').contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)
+  || [...document.querySelectorAll('.save')].some(b => !b.hidden);
+const refresh = () => { if (!document.hidden && !$('app').hidden && !pending.size && !typing()) load(true); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) [...pending.keys()].forEach(sendStock); else refresh(); });
+setInterval(() => { if (tab === 'inv') refresh(); }, 20000);
+setInterval(() => { if (tab !== 'inv' && tab !== 'pho') refresh(); }, 60000);
 
 if (!API) say('앱을 준비하고 있습니다. 잠시 뒤 다시 열어 주세요.');
 else show(Boolean(pw && nick));
