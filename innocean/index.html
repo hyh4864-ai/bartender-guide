@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
-const APP = 'https://claude.ai/artifact/3VQDDBQtSQqqCyzDcRTxyV';
+const APP = './app/';
 // 홈 화면 아이콘으로 열 때만(?open=1) 앱으로 바로 이동합니다. 일반 방문은 이 안내에 머무릅니다.
 if (new URLSearchParams(location.search).has('open')) location.replace(APP);
 </script>
@@ -29,7 +29,7 @@ button{width:100%;font:inherit;padding:13px;margin-top:12px;border:1px solid #11
 <body><main>
 <img src="icon-192.png" alt="이노션 로고">
 <h1>INNOCEAN</h1>
-<a href="https://claude.ai/artifact/3VQDDBQtSQqqCyzDcRTxyV">앱 열기</a>
+<a href="./app/">앱 열기</a>
 <h2>아이폰</h2>
 <ol><li>아래 ‘주소 복사’를 누릅니다.</li><li>Safari 앱을 직접 열고 주소창에 붙여 넣습니다.</li><li>공유 버튼을 누릅니다. 안 보이면 ⋯를 누른 뒤 ‘공유’를 누릅니다.</li><li>목록을 아래로 내려 ‘홈 화면에 추가’를 누릅니다.</li><li>‘웹 앱으로 열기’가 보이면 끕니다.</li><li>로고를 확인하고 ‘추가’를 누릅니다.</li></ol>
 <button id="copy" type="button">주소 복사</button>
