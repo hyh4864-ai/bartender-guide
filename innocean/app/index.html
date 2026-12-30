@@ -80,7 +80,7 @@ h2{font-size:19px;margin:6px 0 10px}
 <p id="status" class="sub" role="status"></p>
 <div id="list"></div>
 </main>
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script>
 const KINDS = { '실습': '#1b7a43', '대회': '#7e3ab5', '발주 마감': '#b00020', '내부 판매 행사': '#1f5fbf', '외부 판매 행사': '#c2410c', '기타': '#555555' };
 const STAGES = ['아이디어', '시제품', '시식·평가', '개선', '완성'];
@@ -97,9 +97,10 @@ const TABS = {
   inv: ['재고', [['item', '품목'], ['qty', '현재 수량', 'number'], ['unit', '단위 (예: 병, kg)'], ['min', '최소 수량: 이 수량 이하면 부족으로 표시', 'number opt']]],
   pho: ['사진', [['photo', '사진', 'file'], ['cap', '설명', 'text opt']]],
   vid: ['영상', [['title', '영상 제목'], ['url', '유튜브 링크 (https://)', 'url']]],
+  book: ['스마트팜 전자책', []],
 };
 const MENU = ['rec', 'kit', 'bev', 'pkg'];
-const NAV = ['cal', 'msg', MENU, 'ord', 'inv', 'pho', 'vid'];
+const NAV = ['cal', 'msg', MENU, 'ord', 'inv', 'pho', 'vid', 'book'];
 const EDITABLE = ['cal', ...MENU];
 const $ = id => document.getElementById(id);
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -313,8 +314,18 @@ function card(d) {
   return c;
 }
 
+// 전자책은 글을 올리는 메뉴가 아니라 여는 메뉴입니다. 주소는 config.js 의 BOOK 에 넣습니다.
+function drawBook() {
+  const c = el('div', { className: 'card' }, el('b', { className: 'text', textContent: '스마트팜 전자책' }));
+  if (BOOK) c.append(el('div', {}, el('a', { href: BOOK, target: '_blank', rel: 'noopener', textContent: '전자책 읽기' })));
+  else c.append(el('span', { className: 'stage', textContent: '준비 중' }), el('div', { className: 'sub', textContent: '전자책을 만들고 있습니다. 완성되면 여기에서 바로 읽을 수 있습니다.' }));
+  $('list').replaceChildren(c);
+  say('');
+}
+
 async function load(quiet) {
   const mine = ++turn;
+  if (tab === 'book') { $('opener').hidden = true; drawBook(); return; }
   if (!quiet) say('불러오는 중…');
   try {
     const { items } = await call('list');
