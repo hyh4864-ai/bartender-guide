@@ -35,11 +35,13 @@ button:disabled{opacity:.5}
 .text{white-space:pre-wrap;overflow-wrap:anywhere}
 .done tr:first-child td{text-decoration:line-through;color:#777}
 .orders{overflow-x:auto;background:#fff;border:1px solid #e0e0dc;border-radius:12px;margin:0 -6px}
+caption{font-weight:700;font-size:16px;text-align:left;padding:10px 10px 8px}
+.farm td:first-child{white-space:nowrap}
 table{border-collapse:collapse;width:100%;font-size:14px}
-th{background:#ecece8;font-size:13px;white-space:nowrap;padding:8px 3px}
+th{background:#ecece8;font-size:13px;word-break:keep-all;padding:8px 3px}
 td{padding:8px 3px 0;text-align:center;overflow-wrap:anywhere;vertical-align:top}
-td:nth-child(2),.ord td:nth-child(6),.eqp td:nth-child(5){text-align:left;min-width:58px}
-.ord td:nth-child(5),.eqp td:nth-child(4){white-space:nowrap}
+td:nth-child(2),.ord td:nth-child(7),.eqp td:nth-child(5){text-align:left;min-width:50px}
+.ord td:nth-child(5),.ord td:nth-child(6),.eqp td:nth-child(4){white-space:nowrap}
 td.sub{text-align:left;font-size:12px;padding:0 8px 6px;line-height:34px}
 td .link{float:right;font-size:13px;padding:6px}
 .row+.row{border-top:1px solid #ddd}
@@ -91,7 +93,7 @@ h2{font-size:19px;margin:6px 0 10px}
 <p id="status" class="sub" role="status"></p>
 <div id="list"></div>
 </main>
-<script src="config.js?v=2"></script>
+<script src="config.js?v=3"></script>
 <script>
 const KINDS = { '실습': '#1b7a43', '대회': '#7e3ab5', '발주 마감': '#b00020', '내부 판매 행사': '#1f5fbf', '외부 판매 행사': '#c2410c', '기타': '#555555' };
 const STAGES = ['아이디어', '시제품', '시식·평가', '개선', '완성'];
@@ -105,16 +107,17 @@ const TABS = {
   kit: ['밀키트 제작', [['title', '제품 이름'], ['stage', '진행 단계', 'select', STAGES], ['ing', '구성품과 분량', 'area'], ['steps', '조리 순서', 'area opt'], ['pack', '포장, 보관 방법', 'area opt'], ...MONEY, ['note', '시식 의견, 개선할 점', 'area opt']]],
   bev: ['음료', [['title', '음료 이름'], ['type', '종류', 'select', ['커피', '에이드', '무알코올 칵테일', '차', '기타']], ['stage', '진행 단계', 'select', STAGES], ['ing', '재료와 분량', 'area'], ['steps', '만드는 법', 'area opt'], ['glass', '잔, 가니시', 'text opt'], ...MONEY, ['note', '시음 의견, 개선할 점', 'area opt']]],
   pkg: ['포장용기', [['title', '용기 이름'], ['size', '규격, 용량', 'text opt'], ['material', '재질', 'text opt'], ['cost', '단가 (1개, 원)', 'number opt'], ['shop', '구매처', 'text opt'], ['url', '구매 링크 (https://)', 'url opt'], ['menu', '어울리는 메뉴', 'text opt'], ['note', '장단점 메모', 'area opt']]],
-  ord: ['발주', [['item', '품목'], ['spec', '규격 (예: 1kg, 500ml)', 'text opt'], ['qty', '수량'], ['price', '가격 (원)', 'number opt'], ['note', '비고 (구매 링크를 붙여 넣어도 됩니다)', 'area opt']]],
+  ord: ['발주', [['item', '품목'], ['spec', '규격, 단위 (예: 1kg, 1박스)', 'text opt'], ['qty', '수량 (숫자만)', 'number'], ['price', '단가 (1개 가격, 원)', 'number opt'], ['note', '비고 (구매 링크를 붙여 넣어도 됩니다)', 'area opt']]],
   inv: ['재고', [['item', '품목'], ['store', '보관 구분', 'select', ['', ...STORES]], ['qty', '현재 수량', 'number'], ['unit', '단위 (예: 병, kg)'], ['min', '최소 수량: 이 수량 이하면 부족으로 표시', 'number opt']]],
   eqp: ['기자재', [['item', '품명'], ['qty', '보유수량', 'number'], ['date', '취득연월일', 'date opt'], ['note', '비고', 'area opt']]],
   pho: ['사진', [['photo', '사진', 'file'], ['cap', '설명', 'text opt']]],
   vid: ['영상', [['title', '영상 제목'], ['url', '유튜브 링크 (https://)', 'url']]],
-  book: ['스마트팜 전자책', []],
+  farm: ['스마트팜', [['date', '날짜', 'date'], ['item', '작물'], ['water', '물주기 (예: 500ml, 하루 2회)', 'text opt'], ['state', '생육상태 (예: 새잎 2장, 양호)', 'text opt'], ['qty', '수량 (예: 12포기)', 'text opt']]],
+  book: ['전자책', []],
 };
 const MENU = ['rec', 'kit', 'bev', 'pkg'];
-const NAV = ['cal', 'msg', MENU, 'ord', 'inv', 'eqp', 'pho', 'vid', 'book'];
-const EDITABLE = ['cal', ...MENU, 'ord', 'eqp'];
+const NAV = ['cal', 'msg', MENU, 'ord', 'inv', 'eqp', 'pho', 'vid', 'farm', 'book'];
+const EDITABLE = ['cal', ...MENU, 'ord', 'eqp', 'farm'];
 const $ = id => document.getElementById(id);
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const store = {
@@ -162,7 +165,9 @@ function drawForm() {
     input.name = name;
     input.required = !opt;
     return el('label', {}, label + (opt ? ' (선택)' : ''), input);
-  }), el('button', { className: 'main', textContent: '올리기' }));
+  }), ...(tab === 'ord' ? [el('b', { id: 'total' })] : []), el('button', { className: 'main', textContent: '올리기' }));
+  if (tab === 'farm') $('write').elements.namedItem('date').value = ymd(new Date());
+  showTotal();
   $('cal').hidden = tab !== 'cal';
   $('write').hidden = tab !== 'msg';
   $('opener').hidden = tab === 'msg' || tab === 'cal';
@@ -307,6 +312,7 @@ function tools(d) {
     editing = d.id;
     const f = $('write');
     for (const [name] of TABS[tab][1]) f.elements.namedItem(name).value = d[name];
+    showTotal();
     f.querySelector('.main').textContent = '수정 저장';
     f.hidden = false;
     f.scrollIntoView({ block: 'center' });
@@ -353,7 +359,7 @@ function card(d) {
 
 // 전자책은 글을 올리는 메뉴가 아니라 여는 메뉴입니다. 주소는 config.js 의 BOOK 에 넣습니다.
 function drawBook() {
-  const c = el('div', { className: 'card' }, el('b', { className: 'text', textContent: '스마트팜 전자책' }));
+  const c = el('div', { className: 'card' }, el('b', { className: 'text', textContent: '전자책' }));
   if (BOOK) c.append(el('div', {}, el('a', { href: BOOK, target: '_blank', rel: 'noopener', textContent: '전자책 읽기' })));
   else c.append(el('span', { className: 'stage', textContent: '준비 중' }), el('div', { className: 'sub', textContent: '전자책을 만들고 있습니다. 완성되면 여기에서 바로 읽을 수 있습니다.' }));
   $('list').replaceChildren(c);
@@ -363,21 +369,35 @@ function drawBook() {
 // 글 속의 주소를 누를 수 있는 링크로 바꿉니다.
 const linked = t => String(t || '').split(/(https?:\/\/\S+)/).map((x, i) => i % 2 ? el('a', { href: x, target: '_blank', rel: 'noopener', textContent: '링크 열기' }) : x);
 
-const HEADS = { ord: ['순번', '품목', '규격', '수량', '가격', '비고(링크)', '완료'], eqp: ['순번', '품명', '보유수량', '취득연월일', '비고'] };
+const HEADS = { ord: ['순번', '품목', '규격', '수량', '단가 (원)', '총액 (원)', '비고 (링크)', '완료'], eqp: ['순번', '품명', '보유수량', '취득연월일', '비고'], farm: ['날짜', '작물', '물주기', '생육상태', '수량'] };
+
+// 총액 = 수량 × 단가. 예전에 '3개'처럼 단위를 붙여 적은 수량은 앞의 숫자로 계산하고, 알 수 없으면 비워 둡니다.
+function total(qty, price) {
+  const n = /^(\d[\d,]*(?:\.\d+)?)\s*[^\d]*$/.exec(String(qty).trim());
+  return n && String(price ?? '').trim() ? Math.round(Number(n[1].replace(/,/g, '')) * Number(price)) : null;
+}
+const won = n => Number(n).toLocaleString('ko-KR');
+function showTotal() {
+  const out = $('total');
+  if (!out) return;
+  const f = $('write').elements, t = total(f.namedItem('qty').value, f.namedItem('price').value);
+  out.textContent = `총액: ${t === null ? '수량과 단가를 넣으면 자동으로 계산됩니다' : won(t) + '원'}`;
+}
+$('write').addEventListener('input', showTotal);
 
 function sheet(items) {
   const heads = HEADS[tab];
   const cells = (tag, list) => el('tr', {}, ...list.map(x => el(tag, {}, ...[x].flat())));
-  const table = el('table', { className: tab }, el('thead', {}, cells('th', heads)));
+  const table = el('table', { className: tab }, ...(tab === 'farm' ? [el('caption', { textContent: '재배 일지' })] : []), el('thead', {}, cells('th', heads)));
   items.forEach((d, i) => {
-    let row = [d.item, d.qty, d.date, linked(d.note)];
+    let row = tab === 'farm' ? [d.date, d.item, d.water, d.state, d.qty] : [i + 1, d.item, d.qty, d.date, linked(d.note)];
     if (tab === 'ord') {
       const box = el('input', { type: 'checkbox', checked: d.done, onchange: () => act(box, () => call('check', { id: d.id, done: box.checked })) });
       box.setAttribute('aria-label', `${d.item} 발주 완료`);
-      row = [d.item, d.spec || '', d.qty, d.price ? `${Number(d.price).toLocaleString('ko-KR')}원` : '', linked(d.note), box];
+      row = [i + 1, d.item, d.spec || '', d.qty, d.price ? won(d.price) : '', total(d.qty, d.price) === null ? '' : won(total(d.qty, d.price)), linked(d.note), box];
     }
     const foot = el('td', { colSpan: heads.length, className: 'sub' }, ...tools(d), `${d.name} · ${when(d.ts)}`);
-    table.append(el('tbody', { className: d.done ? 'row done' : 'row' }, cells('td', [String(i + 1), ...row]), el('tr', {}, foot)));
+    table.append(el('tbody', { className: d.done ? 'row done' : 'row' }, cells('td', row), el('tr', {}, foot)));
   });
   return el('div', { className: 'orders' }, table);
 }
@@ -393,6 +413,7 @@ async function load(quiet) {
       cal: (a, b) => (a.date + a.time).localeCompare(b.date + b.time),
       ord: (a, b) => a.ts - b.ts,
       eqp: (a, b) => a.ts - b.ts,
+      farm: (a, b) => b.date.localeCompare(a.date) || b.ts - a.ts,
       inv: (a, b) => isLow(b) - isLow(a) || a.item.localeCompare(b.item, 'ko'),
     }[tab] || ((a, b) => b.ts - a.ts));
     if (tab === 'cal') { events = items; drawCal(); say(''); return; }
