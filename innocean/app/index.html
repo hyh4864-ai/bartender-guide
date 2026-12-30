@@ -33,7 +33,16 @@ button:disabled{opacity:.5}
 .link{background:none;border:0;color:#555;text-decoration:underline;padding:8px 4px;font-size:14px}
 .card .link{float:right}
 .text{white-space:pre-wrap;overflow-wrap:anywhere}
-.done{text-decoration:line-through;color:#777}
+.done tr:first-child td{text-decoration:line-through;color:#777}
+.orders{overflow-x:auto;background:#fff;border:1px solid #e0e0dc;border-radius:12px;margin:0 -6px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{background:#ecece8;font-size:13px;white-space:nowrap;padding:8px 3px}
+td{padding:8px 3px 0;text-align:center;overflow-wrap:anywhere;vertical-align:top}
+td:nth-child(2),.ord td:nth-child(6),.eqp td:nth-child(5){text-align:left;min-width:58px}
+.ord td:nth-child(5),.eqp td:nth-child(4){white-space:nowrap}
+td.sub{text-align:left;font-size:12px;padding:0 8px 6px;line-height:34px}
+td .link{float:right;font-size:13px;padding:6px}
+.row+.row{border-top:1px solid #ddd}
 .card img{width:100%;border-radius:8px;display:block;margin-top:8px}
 .low{background:#b00020;color:#fff;border-radius:6px;padding:2px 8px;margin-left:8px;font-size:14px}
 .calhead{display:flex;align-items:center;gap:6px;margin-bottom:6px}
@@ -60,6 +69,8 @@ h2{font-size:19px;margin:6px 0 10px}
 .move button{flex:none;width:64px;height:52px;font-size:28px;line-height:1;border:1px solid #161616;background:#fff;border-radius:10px;touch-action:manipulation}
 .step{display:flex;align-items:center;gap:10px;font-size:14px;color:#666}
 .step input:not([type=checkbox]){width:84px;padding:7px}
+.step select{width:auto;flex:1;padding:7px}
+.filter{display:block;margin-bottom:12px}
 .save{border:1px solid #161616;background:#fff;border-radius:8px;padding:8px 14px;margin:6px 0}
 #subnav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid #ccc;margin-bottom:12px}
 #subnav button{flex:none;border:0;background:none;padding:10px 10px;border-bottom:3px solid transparent}
@@ -84,6 +95,7 @@ h2{font-size:19px;margin:6px 0 10px}
 <script>
 const KINDS = { '실습': '#1b7a43', '대회': '#7e3ab5', '발주 마감': '#b00020', '내부 판매 행사': '#1f5fbf', '외부 판매 행사': '#c2410c', '기타': '#555555' };
 const STAGES = ['아이디어', '시제품', '시식·평가', '개선', '완성'];
+const STORES = ['신선', '냉동', '냉장', '실온', '기타'];
 const MONEY = [['cost', '원가 (1개 기준, 원)', 'number opt'], ['price', '판매가 (원)', 'number opt']];
 // [이름, [[저장 이름, 화면 이름, 입력 종류, 고를 항목], ...]]
 const TABS = {
@@ -93,15 +105,16 @@ const TABS = {
   kit: ['밀키트 제작', [['title', '제품 이름'], ['stage', '진행 단계', 'select', STAGES], ['ing', '구성품과 분량', 'area'], ['steps', '조리 순서', 'area opt'], ['pack', '포장, 보관 방법', 'area opt'], ...MONEY, ['note', '시식 의견, 개선할 점', 'area opt']]],
   bev: ['음료', [['title', '음료 이름'], ['type', '종류', 'select', ['커피', '에이드', '무알코올 칵테일', '차', '기타']], ['stage', '진행 단계', 'select', STAGES], ['ing', '재료와 분량', 'area'], ['steps', '만드는 법', 'area opt'], ['glass', '잔, 가니시', 'text opt'], ...MONEY, ['note', '시음 의견, 개선할 점', 'area opt']]],
   pkg: ['포장용기', [['title', '용기 이름'], ['size', '규격, 용량', 'text opt'], ['material', '재질', 'text opt'], ['cost', '단가 (1개, 원)', 'number opt'], ['shop', '구매처', 'text opt'], ['url', '구매 링크 (https://)', 'url opt'], ['menu', '어울리는 메뉴', 'text opt'], ['note', '장단점 메모', 'area opt']]],
-  ord: ['발주', [['item', '품목'], ['qty', '수량']]],
-  inv: ['재고', [['item', '품목'], ['qty', '현재 수량', 'number'], ['unit', '단위 (예: 병, kg)'], ['min', '최소 수량: 이 수량 이하면 부족으로 표시', 'number opt']]],
+  ord: ['발주', [['item', '품목'], ['spec', '규격 (예: 1kg, 500ml)', 'text opt'], ['qty', '수량'], ['price', '가격 (원)', 'number opt'], ['note', '비고 (구매 링크를 붙여 넣어도 됩니다)', 'area opt']]],
+  inv: ['재고', [['item', '품목'], ['store', '보관 구분', 'select', ['', ...STORES]], ['qty', '현재 수량', 'number'], ['unit', '단위 (예: 병, kg)'], ['min', '최소 수량: 이 수량 이하면 부족으로 표시', 'number opt']]],
+  eqp: ['기자재', [['item', '품명'], ['qty', '보유수량', 'number'], ['date', '취득연월일', 'date opt'], ['note', '비고', 'area opt']]],
   pho: ['사진', [['photo', '사진', 'file'], ['cap', '설명', 'text opt']]],
   vid: ['영상', [['title', '영상 제목'], ['url', '유튜브 링크 (https://)', 'url']]],
   book: ['스마트팜 전자책', []],
 };
 const MENU = ['rec', 'kit', 'bev', 'pkg'];
-const NAV = ['cal', 'msg', MENU, 'ord', 'inv', 'pho', 'vid', 'book'];
-const EDITABLE = ['cal', ...MENU];
+const NAV = ['cal', 'msg', MENU, 'ord', 'inv', 'eqp', 'pho', 'vid', 'book'];
+const EDITABLE = ['cal', ...MENU, 'ord', 'eqp'];
 const $ = id => document.getElementById(id);
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const store = {
@@ -210,6 +223,7 @@ const isLow = d => Number(d.qty) <= 0 || (Number(d.min) > 0 && Number(d.qty) <= 
 // ---- 재고 ----
 // 빠르게 여러 번 눌러도 화면은 바로 바뀌고, 잠시 뒤 합친 수량을 한 번만 보냅니다.
 const pending = new Map();
+let shown = '';
 
 async function sendStock(id) {
   const p = pending.get(id);
@@ -254,7 +268,11 @@ function stock(d) {
   const save = el('button', { type: 'button', className: 'save', textContent: '비고 저장', hidden: true, onclick: () => act(save, () => call('memo', { id: d.id, memo: memo.value, before: d.memo, name: nick })) });
   memo.oninput = () => { save.hidden = memo.value === d.memo; };
   draw();
+  const store = el('select', { onchange: () => { store.blur(); act(store, () => call('store', { id: d.id, store: store.value, name: nick })); } },
+    ...(d.store ? [] : [el('option', { value: '', textContent: '미정 (골라 주세요)' })]), ...STORES.map(k => el('option', { textContent: k })));
+  store.value = d.store;
   return [el('b', { className: 'text', textContent: d.item }), badge,
+    el('label', { className: 'step' }, '보관 구분', store),
     el('div', { className: 'move' }, move('−', -1, '빼기'), num, move('+', 1, '더하기')),
     el('label', { className: 'step' }, '한 번에 바꿀 수량', step),
     ...(Number(d.min) > 0 ? [sub(`최소 ${d.min} ${d.unit}`)] : []),
@@ -262,20 +280,43 @@ function stock(d) {
     sub(`마지막 수정: ${d.by} · ${when(Number(d.at))}`)];
 }
 
-function card(d) {
-  const c = el('div', { className: 'card' });
-  if (d.mine) c.append(el('button', { type: 'button', className: 'link', textContent: '삭제', onclick: e => {
+// 고른 구분만 보여 줍니다. 카드를 숨기기만 하므로 적던 비고나 저장 중인 수량은 그대로입니다.
+function storeFilter(items) {
+  const count = k => items.filter(d => d.store === k).length;
+  const options = [['', `전체 (${items.length})`], ...STORES.map(k => [k, `${k} (${count(k)})`]), ...(count('') ? [['미정', `미정 (${count('')})`]] : [])];
+  if (!options.some(([k]) => k === shown)) shown = '';
+  const none = el('p', { className: 'sub', textContent: '이 구분에 등록된 품목이 없습니다.' });
+  const apply = () => {
+    const cards = [...$('list').querySelectorAll('.card')];
+    cards.forEach(c => { c.hidden = Boolean(shown) && c.dataset.store !== shown; });
+    none.hidden = cards.some(c => !c.hidden);
+  };
+  const pick = el('select', { id: 'filter', onchange: () => { shown = pick.value; pick.blur(); apply(); } }, ...options.map(([value, textContent]) => el('option', { value, textContent })));
+  pick.value = shown;
+  $('list').prepend(el('label', { className: 'filter' }, '보관 구분으로 보기', pick), none);
+  apply();
+}
+
+function tools(d) {
+  const out = [];
+  if (d.mine) out.push(el('button', { type: 'button', className: 'link', textContent: '삭제', onclick: e => {
     if (confirm('삭제할까요?')) act(e.target, () => call('delete', { id: d.id }));
   } }));
-  if (d.mine && EDITABLE.includes(tab)) c.append(el('button', { type: 'button', className: 'link', textContent: '수정', onclick: () => {
+  if (d.mine && EDITABLE.includes(tab)) out.push(el('button', { type: 'button', className: 'link', textContent: '수정', onclick: () => {
     drawForm();
     editing = d.id;
     const f = $('write');
-    for (const [name] of TABS[tab][1]) f.elements[name].value = d[name];
+    for (const [name] of TABS[tab][1]) f.elements.namedItem(name).value = d[name];
     f.querySelector('.main').textContent = '수정 저장';
     f.hidden = false;
     f.scrollIntoView({ block: 'center' });
   } }));
+  return out;
+}
+
+function card(d) {
+  const c = el('div', { className: 'card' });
+  c.append(...tools(d));
   const text = t => el('div', { className: 'text', textContent: t });
   const sub = t => el('div', { className: 'sub', textContent: t });
   const title = t => el('b', { className: 'text', textContent: t });
@@ -296,11 +337,7 @@ function card(d) {
     }
     if (Number(d.cost) > 0 && Number(d.price) > 0) c.append(el('b', { textContent: `원가율 ${Math.round(d.cost / d.price * 100)}%` }));
   }
-  if (tab === 'ord') {
-    const box = el('input', { type: 'checkbox', checked: d.done, onchange: () => act(box, () => call('check', { id: d.id, done: box.checked })) });
-    c.append(el('label', { className: d.done ? 'done' : '' }, box, ` ${d.item} × ${d.qty}`));
-  }
-  if (tab === 'inv') { c.append(...stock(d)); return c; }
+  if (tab === 'inv') { c.dataset.store = d.store || '미정'; c.append(...stock(d)); return c; }
   if (tab === 'pho') {
     const img = el('img', { alt: d.cap || '올린 사진', hidden: true });
     c.append(text(d.cap), img);
@@ -323,6 +360,28 @@ function drawBook() {
   say('');
 }
 
+// 글 속의 주소를 누를 수 있는 링크로 바꿉니다.
+const linked = t => String(t || '').split(/(https?:\/\/\S+)/).map((x, i) => i % 2 ? el('a', { href: x, target: '_blank', rel: 'noopener', textContent: '링크 열기' }) : x);
+
+const HEADS = { ord: ['순번', '품목', '규격', '수량', '가격', '비고(링크)', '완료'], eqp: ['순번', '품명', '보유수량', '취득연월일', '비고'] };
+
+function sheet(items) {
+  const heads = HEADS[tab];
+  const cells = (tag, list) => el('tr', {}, ...list.map(x => el(tag, {}, ...[x].flat())));
+  const table = el('table', { className: tab }, el('thead', {}, cells('th', heads)));
+  items.forEach((d, i) => {
+    let row = [d.item, d.qty, d.date, linked(d.note)];
+    if (tab === 'ord') {
+      const box = el('input', { type: 'checkbox', checked: d.done, onchange: () => act(box, () => call('check', { id: d.id, done: box.checked })) });
+      box.setAttribute('aria-label', `${d.item} 발주 완료`);
+      row = [d.item, d.spec || '', d.qty, d.price ? `${Number(d.price).toLocaleString('ko-KR')}원` : '', linked(d.note), box];
+    }
+    const foot = el('td', { colSpan: heads.length, className: 'sub' }, ...tools(d), `${d.name} · ${when(d.ts)}`);
+    table.append(el('tbody', { className: d.done ? 'row done' : 'row' }, cells('td', [String(i + 1), ...row]), el('tr', {}, foot)));
+  });
+  return el('div', { className: 'orders' }, table);
+}
+
 async function load(quiet) {
   const mine = ++turn;
   if (tab === 'book') { $('opener').hidden = true; drawBook(); return; }
@@ -332,10 +391,13 @@ async function load(quiet) {
     if (mine !== turn || (quiet && tab === 'inv' && pending.size)) return;
     items.sort({
       cal: (a, b) => (a.date + a.time).localeCompare(b.date + b.time),
+      ord: (a, b) => a.ts - b.ts,
+      eqp: (a, b) => a.ts - b.ts,
       inv: (a, b) => isLow(b) - isLow(a) || a.item.localeCompare(b.item, 'ko'),
     }[tab] || ((a, b) => b.ts - a.ts));
     if (tab === 'cal') { events = items; drawCal(); say(''); return; }
-    $('list').replaceChildren(...items.map(card));
+    $('list').replaceChildren(...(HEADS[tab] ? (items.length ? [sheet(items)] : []) : items.map(card)));
+    if (tab === 'inv' && items.length) storeFilter(items);
     say(items.length ? '' : '아직 올라온 글이 없습니다.');
     for (const img of $('list').querySelectorAll('img')) {
       const id = img.dataset.id;
@@ -376,6 +438,7 @@ $('write').addEventListener('submit', async e => {
   const ok = await act(form.querySelector('.main'), async () => {
     if (at === 'pho') data.photo = await shrink(data.photo);
     await call(editing ? 'edit' : 'add', { tab: at, name: nick, data, id: editing });
+    if (at === 'inv' && shown) shown = data.store;
   });
   if (ok && tab === at) drawForm();
 });
@@ -399,7 +462,7 @@ function show(inside) {
   if (inside) { drawNav(); drawForm(); load(); } else $('nick').value = nick;
 }
 
-const typing = () => $('list').contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)
+const typing = () => $('list').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
   || [...document.querySelectorAll('.save')].some(b => !b.hidden);
 const refresh = () => { if (!document.hidden && !$('app').hidden && !pending.size && !typing()) load(true); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) [...pending.keys()].forEach(sendStock); else refresh(); });
