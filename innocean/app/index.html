@@ -67,8 +67,13 @@ h2{font-size:19px;margin:6px 0 10px}
 #addcal,#opener{width:100%;margin-bottom:12px}
 .dday{font-weight:700;font-size:14px;margin-left:8px}
 .move{display:flex;align-items:center;gap:8px;margin:10px 0}
-.move b{flex:1;text-align:center;font-size:26px}
+.move[hidden]{display:none}
+.move b{font-size:26px}
 .move button{flex:none;width:64px;height:52px;font-size:28px;line-height:1;border:1px solid #161616;background:#fff;border-radius:10px;touch-action:manipulation}
+.move .qty{flex:1;width:auto;border:0;text-decoration:underline dotted #999;text-underline-offset:7px}
+.move input:not([type=checkbox]){flex:1;min-width:0;height:52px;font-size:24px;text-align:center}
+.move .save,.move .cancel{width:auto;padding:0 14px;font-size:16px;margin:0}
+.move .save{background:#161616;color:#fff}
 .step{display:flex;align-items:center;gap:10px;font-size:14px;color:#666}
 .step input:not([type=checkbox]){width:84px;padding:7px}
 .step select{width:auto;flex:1;padding:7px}
@@ -228,7 +233,9 @@ const isLow = d => Number(d.qty) <= 0 || (Number(d.min) > 0 && Number(d.qty) <= 
 // ---- 재고 ----
 // 빠르게 여러 번 눌러도 화면은 바로 바뀌고, 잠시 뒤 합친 수량을 한 번만 보냅니다.
 const pending = new Map();
-let shown = '';
+let shown = '', openQty = '';
+// 저장하지 않은 비고나 수량이 있으면 화면을 새로 그리지 않습니다.
+const drafting = () => [...document.querySelectorAll('.save')].some(b => !b.hidden);
 
 async function sendStock(id) {
   const p = pending.get(id);
@@ -245,7 +252,8 @@ async function sendStock(id) {
   p.sending = false;
   if (!error && p.delta) return sendStock(id);
   pending.delete(id);
-  if (tab === 'inv' && !pending.size) await load(true);
+  if (tab === 'inv' && !pending.size && !drafting()) await load(true);
+  else if (tab === 'inv' && !pending.size) say('');
   if (error) say(error, true); else if (tab !== 'inv') say('');
 }
 
@@ -258,6 +266,7 @@ function stock(d) {
     const b = el('button', { type: 'button', textContent: text, onclick: () => {
       const amount = Math.round(Number(step.value) * 100) / 100, next = Math.round((Number(d.qty) + sign * amount) * 100) / 100;
       if (!(amount > 0)) return say('0보다 큰 수량을 입력해 주세요.', true);
+      if (!Number.isFinite(next)) return say('시트의 수량 칸에 숫자만 적어 주세요. 단위는 단위 칸에 적습니다.', true);
       if (next < 0) return say('남은 수량보다 많이 쓸 수 없습니다.', true);
       d.qty = next; draw();
       const p = pending.get(d.id) || { delta: 0 };
@@ -273,12 +282,34 @@ function stock(d) {
   const save = el('button', { type: 'button', className: 'save', textContent: '비고 저장', hidden: true, onclick: () => act(save, () => call('memo', { id: d.id, memo: memo.value, before: d.memo, name: nick })) });
   memo.oninput = () => { save.hidden = memo.value === d.memo; };
   draw();
+  // 숫자를 누르면 직접 고칩니다. 아직 보내지 않은 +/− 가 있으면 먼저 저장한 뒤 엽니다.
+  const input = el('input', { type: 'number', min: 0, step: 'any', inputMode: 'decimal' });
+  input.setAttribute('aria-label', `${d.item} 수량 직접 입력`);
+  const ok = el('button', { type: 'button', className: 'save', textContent: '저장', hidden: true, onclick: async () => {
+    if (input.value.trim() === '' || !(Number(input.value) >= 0)) return say('0 이상의 숫자를 입력해 주세요.', true);
+    ok.hidden = true;
+    await act(ok, () => call('set', { id: d.id, qty: input.value, before: d.qty, name: nick }));
+  } });
+  const cancel = el('button', { type: 'button', className: 'cancel', textContent: '취소', onclick: () => { toggle(false); say(''); } });
+  input.onkeydown = e => { if (e.key === 'Enter') ok.click(); if (e.key === 'Escape') cancel.click(); };
+  const qty = el('button', { type: 'button', className: 'qty', onclick: () => {
+    if (pending.has(d.id)) { openQty = d.id; sendStock(d.id); return; }
+    toggle(true);
+  } }, num);
+  qty.title = '눌러서 직접 고치기';
+  const row = el('div', { className: 'move' }, move('−', -1, '빼기'), qty, move('+', 1, '더하기'));
+  const editor = el('div', { className: 'move', hidden: true }, input, ok, cancel);
+  const toggle = on => {
+    row.hidden = on; editor.hidden = !on; ok.hidden = !on;
+    if (on) { input.value = Number.isFinite(Number(d.qty)) ? d.qty : ''; input.focus(); input.select(); }
+  };
+  if (openQty === d.id) { openQty = ''; setTimeout(toggle, 0, true); }
   const store = el('select', { onchange: () => { store.blur(); act(store, () => call('store', { id: d.id, store: store.value, name: nick })); } },
     ...(d.store ? [] : [el('option', { value: '', textContent: '미정 (골라 주세요)' })]), ...STORES.map(k => el('option', { textContent: k })));
   store.value = d.store;
   return [el('b', { className: 'text', textContent: d.item }), badge,
     el('label', { className: 'step' }, '보관 구분', store),
-    el('div', { className: 'move' }, move('−', -1, '빼기'), num, move('+', 1, '더하기')),
+    row, editor, sub('숫자를 누르면 직접 고칠 수 있습니다.'),
     el('label', { className: 'step' }, '한 번에 바꿀 수량', step),
     ...(Number(d.min) > 0 ? [sub(`최소 ${d.min} ${d.unit}`)] : []),
     el('label', { className: 'sub' }, '비고, 요청사항', memo), save,
@@ -484,7 +515,7 @@ function show(inside) {
 }
 
 const typing = () => $('list').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
-  || [...document.querySelectorAll('.save')].some(b => !b.hidden);
+  || drafting();
 const refresh = () => { if (!document.hidden && !$('app').hidden && !pending.size && !typing()) load(true); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) [...pending.keys()].forEach(sendStock); else refresh(); });
 setInterval(() => { if (tab === 'inv') refresh(); }, 20000);
